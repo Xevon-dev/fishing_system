@@ -13,18 +13,20 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("SECRET_KEY")
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or os.environ.get("SECRET_KEY", "")
     
 # SECURITY WARNING: don't run with debug turned on in production!
-IS_VERCEL = bool(os.getenv("VERCEL") or os.getenv("VERCEL_URL"))
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_URL"))
+IS_RENDER = bool(os.environ.get("RENDER"))
 DEBUG = (
-    os.getenv("DEBUG", "True").lower() in {"1", "true", "yes"}
+    os.environ.get("DJANGO_DEBUG", "0") == "1"
     and not IS_VERCEL
 )
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.getenv(
-        "ALLOWED_HOSTS", ".vercel.app,zolotarybka.com,localhost,127.0.0.1"
+    for host in (
+        os.environ.get("DJANGO_ALLOWED_HOSTS")
+        or os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1")
     ).split(",")
     if host.strip()
 ]
@@ -86,23 +88,26 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.environ.get("DATABASE_URL")
 if DATABASE_URL:
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=0 if os.getenv("VERCEL") else 600,
+            conn_max_age=0 if IS_VERCEL else 600,
         )
     }
 else:
     DATABASES = {
         "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.getenv("DB_NAME", "fishing_system"),
-            "USER": os.getenv("DB_USER", "postgres"),
-            "PASSWORD": os.getenv("DB_PASSWORD", ""),
-            "HOST": os.getenv("DB_HOST", "127.0.0.1"),
-            "PORT": os.getenv("DB_PORT", "5432"),
+            "ENGINE": os.environ.get("DB_ENGINE", "django.db.backends.postgresql"),
+            "NAME": os.environ.get("DB_NAME") or os.environ.get("POSTGRES_DB", ""),
+            "USER": os.environ.get("DB_USER") or os.environ.get("POSTGRES_USER", ""),
+            "PASSWORD": (
+                os.environ.get("DB_PASSWORD")
+                or os.environ.get("POSTGRES_PASSWORD", "")
+            ),
+            "HOST": os.environ.get("DB_HOST", ""),
+            "PORT": os.environ.get("DB_PORT", "5432"),
             "CONN_MAX_AGE": 600,
         }
     }
@@ -199,20 +204,25 @@ SOCIAL_AUTH_LOGIN_ERROR_URL = reverse_lazy('accounts:register')
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
-    for origin in os.getenv(
+    for origin in os.environ.get(
         "CSRF_TRUSTED_ORIGINS",
         "https://*.vercel.app,https://*.onrender.com,https://zolotarybka.com",
     ).split(",")
     if origin.strip()
 ]
-if os.getenv("VERCEL_URL"):
-    CSRF_TRUSTED_ORIGINS.append(f"https://{os.getenv('VERCEL_URL')}")
+if os.environ.get("VERCEL_URL"):
+    CSRF_TRUSTED_ORIGINS.append(f"https://{os.environ.get('VERCEL_URL')}")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-if not DEBUG:
-    SECURE_SSL_REDIRECT = True
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+SECURE_SSL_REDIRECT = (
+    os.environ.get(
+        "DJANGO_SECURE_SSL_REDIRECT",
+        "1" if (IS_VERCEL or IS_RENDER) else "0",
+    )
+    == "1"
+)
+SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
+CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

@@ -12,5 +12,6 @@ media/*
 !media/fish/*.png
 .vscode/
 static/data/
+staticfiles/
 cert.crt
 cert.key
